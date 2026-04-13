@@ -6,6 +6,12 @@
 
 📄 **原论文参考：** [paper_sig25_mi_reweight.pdf](./paper_sig25_mi_reweight.pdf) (已包含在仓库中)
 
+## 📸 渲染结果 (Gallery)
+
+下面是使用本论文算法对经典 Cornell Box (康奈尔盒子) 场景渲染出的复现结果：
+
+![Cornell Box 渲染结果](./ImageToStl.com_cbox_SPPM.png)
+
 ## 🌟 核心特性
 
 *   **路径空间的自适应多重重要性采样 (AMIS)**：动态优化采样分布，并在不同追踪轨迹长度之间平衡 MIS 权重。
