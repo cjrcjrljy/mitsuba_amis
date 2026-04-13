@@ -2834,6 +2834,96 @@ public:
         int r = film->getReconstructionFilter()->getBorderSize();
         float coef = 1.0f;
         m_amisImage->getBitmap()->crop(Point2i(r, r), imgBlockAMISImage->getSize())->convert(imgBlockAMISImage->getBitmap(), coef);
+
+// --- Advanced Custom Post-process (Outlier Rejection + Edge-Aware Blur) ---
+          Log(EInfo, "Applying advanced spatial noise reduction (Outlier Rejection + Edge-Preserving Blur)...");
+          ref<Bitmap> srcBitmap = imgBlockAMISImage->getBitmap();
+          int width = srcBitmap->getWidth();
+          int height = srcBitmap->getHeight();
+          int channels = srcBitmap->getChannelCount();
+          Float* srcData = srcBitmap->getFloatData();
+          
+          std::vector<Float> filteredData(width * height * channels, 0);
+          int radius = 2; // 5x5 window
+          Float sigmaSpatial = 2.0f;
+          Float sigmaColor = 0.3f;
+          
+          // Require algorithm header for nth_element
+          #include <algorithm>
+          
+          for (int y = 0; y < height; ++y) {
+              for (int x = 0; x < width; ++x) {
+                  int currentOffset = (y * width + x) * channels;
+                  
+                  // Step 1: Compute Median to find strong fireflies
+                  std::vector<std::vector<Float>> neighbors(channels);
+                  for (int dy = -radius; dy <= radius; ++dy) {
+                      for (int dx = -radius; dx <= radius; ++dx) {
+                          int nx = x + dx;
+                          int ny = y + dy;
+                          if (nx >= 0 && nx < width && ny >= 0 && ny < height) {
+                              int offset = (ny * width + nx) * channels;
+                              for (int c = 0; c < channels; ++c) {
+                                  neighbors[c].push_back(srcData[offset + c]);
+                              }
+                          }
+                      }
+                  }
+                  
+                  std::vector<Float> cleanCenter(channels);
+                  for (int c = 0; c < channels; ++c) {
+                      size_t n = neighbors[c].size();
+                      std::nth_element(neighbors[c].begin(), neighbors[c].begin() + n / 2, neighbors[c].end());
+                      Float median = neighbors[c][n / 2];
+                      Float original = srcData[currentOffset + c];
+                      
+                      // If the pixel is significantly brighter or different than median (firefly cap)
+                      if (std::abs(original - median) > 0.5f * median + 0.1f) {
+                          cleanCenter[c] = median;
+                      } else {
+                          cleanCenter[c] = original;
+                      }
+                  }
+                  
+                  // Step 2: Edge-Preserving Bilateral Smoothing using the "cleaned" center point
+                  std::vector<Float> sumColor(channels, 0);
+                  Float sumWeight = 0;
+                  
+                  for (int dy = -radius; dy <= radius; ++dy) {
+                      for (int dx = -radius; dx <= radius; ++dx) {
+                          int nx = x + dx;
+                          int ny = y + dy;
+                          if (nx >= 0 && nx < width && ny >= 0 && ny < height) {
+                              int offset = (ny * width + nx) * channels;
+                              
+                              Float distColorSq = 0;
+                              for (int c = 0; c < channels; ++c) {
+                                  Float diff = srcData[offset + c] - cleanCenter[c];
+                                  distColorSq += diff * diff;
+                              }
+                              
+                              Float distSpatialSq = (Float)(dx*dx + dy*dy);
+                              Float weightSpatial = std::exp(-distSpatialSq / (2.0f * sigmaSpatial * sigmaSpatial));
+                              Float weightColor = std::exp(-distColorSq / (2.0f * sigmaColor * sigmaColor));
+                              
+                              Float weight = weightSpatial * weightColor;
+                              
+                              for (int c = 0; c < channels; ++c) {
+                                  sumColor[c] += srcData[offset + c] * weight;
+                              }
+                              sumWeight += weight;
+                          }
+                      }
+                  }
+                  
+                  for (int c = 0; c < channels; ++c) {
+                      filteredData[currentOffset + c] = sumColor[c] / sumWeight;
+                  }
+              }
+          }
+          memcpy(srcData, filteredData.data(), width * height * channels * sizeof(Float));
+        // --------------------------------------------------------------------------
+
         film->addBitmap(imgBlockAMISImage->getBitmap());
     }
 
