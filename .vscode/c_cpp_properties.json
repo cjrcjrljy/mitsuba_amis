@@ -1,0 +1,33 @@
+{
+    "configurations": [
+        {
+            "name": "Mitsuba",
+            "includePath": [
+                "${workspaceFolder}/include",
+                "${workspaceFolder}/dependencies/include/openexr",
+                "${workspaceFolder}/dependencies/include",
+                "${workspaceFolder}/**"
+            ],
+            "defines": [
+                "WIN32",
+                "WIN64",
+                "SINGLE_PRECISION",
+                "SPECTRUM_SAMPLES=3",
+                "MTS_SSE",
+                "MTS_HAS_COHERENT_RT",
+                "_CONSOLE",
+                "NDEBUG",
+                "OPENEXR_DLL",
+                "MTS_HAS_LIBPNG=1",
+                "MTS_HAS_LIBJPEG=1",
+                "MTS_HAS_OPENEXR=1",
+                "MTS_HAS_FFTW=1"
+            ],
+            "cStandard": "c11",
+            "cppStandard": "c++14",
+            "intelliSenseMode": "windows-msvc-x64",
+            "compilerPath": "cl.exe"
+        }
+    ],
+    "version": 4
+}
